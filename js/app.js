@@ -129,23 +129,35 @@ class App {
         const form = document.getElementById('taskForm');
         if (!form) return;
 
+        const title = form.querySelector('input[name="title"]').value;
+        const requirementType = form.querySelector('select[name="requirementType"]').value;
+        const urgent = form.querySelector('select[name="urgent"]').value;
+        const importance = form.querySelector('select[name="importance"]').value;
+        const assignee = form.querySelector('input[name="assignee"]').value;
+        const deadline = form.querySelector('input[name="deadline"]').value;
+
+        if (!title || !requirementType || !urgent || !importance || !assignee || !deadline) {
+            alert('请填写所有必填字段（带 * 的字段）');
+            return;
+        }
+
         const formData = new FormData(form);
         const taskId = formData.get('taskId');
-        
-        const tagsInput = formData.get('tags');
-        const tags = tagsInput ? tagsInput.split(',').map(tag => tag.trim()).filter(tag => tag) : [];
 
         const taskData = {
             title: formData.get('title'),
             description: formData.get('description'),
             status: formData.get('status'),
-            priority: formData.get('priority'),
+            priority: formData.get('priority') || 'medium',
             module: formData.get('module'),
             version: formData.get('version'),
             environment: formData.get('environment'),
-            deadline: formData.get('deadline') || null,
+            deadline: formData.get('deadline'),
             assignee: formData.get('assignee'),
-            tags: tags
+            urgent: formData.get('urgent'),
+            importance: formData.get('importance'),
+            requirementType: formData.get('requirementType'),
+            tags: []
         };
 
         if (taskId) {

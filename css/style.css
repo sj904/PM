@@ -197,6 +197,62 @@
     color: #15803d;
 }
 
+.tag-type-feature {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.tag-type-bug {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.tag-type-optimize {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.tag-type-refactor {
+    background: #ede9fe;
+    color: #7c3aed;
+}
+
+.tag-type-debt {
+    background: #fce7f3;
+    color: #be185d;
+}
+
+.tag-type-other {
+    background: #f3f4f6;
+    color: #4b5563;
+}
+
+.tag-urgent-yes {
+    background: #fef2f2;
+    color: #dc2626;
+    font-weight: 600;
+}
+
+.tag-urgent-no {
+    background: #f0fdf4;
+    color: #16a34a;
+}
+
+.tag-importance-high {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.tag-importance-medium {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.tag-importance-low {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
 /* 输入框样式 */
 .form-group {
     margin-bottom: 16px;

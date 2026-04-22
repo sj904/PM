@@ -30,6 +30,18 @@ class TaskManager {
                 task.tags = [];
                 needsSave = true;
             }
+            if (task.urgent === undefined) {
+                task.urgent = 'no';
+                needsSave = true;
+            }
+            if (task.importance === undefined) {
+                task.importance = 'medium';
+                needsSave = true;
+            }
+            if (task.requirementType === undefined) {
+                task.requirementType = 'other';
+                needsSave = true;
+            }
         });
         if (needsSave) {
             this.save();
@@ -68,6 +80,9 @@ class TaskManager {
             tags: task.tags || [],
             deadline: task.deadline || null,
             assignee: task.assignee || '',
+            urgent: task.urgent || 'no',
+            importance: task.importance || 'medium',
+            requirementType: task.requirementType || 'other',
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString()
         };
@@ -124,32 +139,34 @@ class TaskManager {
     filterTasks(filters) {
         let filtered = [...this.tasks];
 
-        // 按状态筛选
         if (filters.status && filters.status !== 'all') {
             filtered = filtered.filter(task => task.status === filters.status);
         }
 
-        // 按优先级筛选
-        if (filters.priority && filters.priority !== 'all') {
-            filtered = filtered.filter(task => task.priority === filters.priority);
+        if (filters.urgent && filters.urgent !== 'all') {
+            filtered = filtered.filter(task => task.urgent === filters.urgent);
         }
 
-        // 按模块筛选
+        if (filters.importance && filters.importance !== 'all') {
+            filtered = filtered.filter(task => task.importance === filters.importance);
+        }
+
+        if (filters.requirementType && filters.requirementType !== 'all') {
+            filtered = filtered.filter(task => task.requirementType === filters.requirementType);
+        }
+
         if (filters.module && filters.module !== 'all') {
             filtered = filtered.filter(task => task.module === filters.module);
         }
 
-        // 按环境筛选
         if (filters.environment && filters.environment !== 'all') {
             filtered = filtered.filter(task => task.environment === filters.environment);
         }
 
-        // 按负责人筛选
         if (filters.assignee && filters.assignee !== 'all') {
             filtered = filtered.filter(task => task.assignee === filters.assignee);
         }
 
-        // 按关键词搜索
         if (filters.search) {
             const searchTerm = filters.search.toLowerCase();
             filtered = filtered.filter(task => 
@@ -222,14 +239,21 @@ class TaskManager {
             'done': '已完成'
         };
 
-        const priorityLabels = {
-            'low': '低',
-            'medium': '中',
-            'high': '高',
-            'urgent': '紧急'
+        const requirementTypeLabels = {
+            'feature': '新功能',
+            'bug': '缺陷',
+            'optimize': '优化',
+            'refactor': '重构',
+            'debt': '技术债务',
+            'other': '其他'
         };
 
-        // 获取列筛选选项
+        const importanceLabels = {
+            'high': '高',
+            'medium': '中',
+            'low': '低'
+        };
+
         const modules = this.getAllModules().filter(m => m);
         const environments = this.getAllEnvironments().filter(e => e);
         const assignees = this.getAllAssignees();
@@ -239,9 +263,44 @@ class TaskManager {
                 <table class="w-full border-collapse">
                     <thead>
                         <tr class="bg-gray-50 border-b border-gray-200">
-                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">
+                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700 min-w-[200px]">
                                 <div class="flex items-center space-x-2">
                                     <span>任务标题</span>
+                                </div>
+                            </th>
+                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700 min-w-[100px]">
+                                <div class="flex items-center space-x-2">
+                                    <span>需求类型</span>
+                                    <select class="column-filter text-xs border border-gray-300 rounded px-2 py-1 bg-white" data-column="requirementType">
+                                        <option value="all">全部</option>
+                                        <option value="feature">新功能</option>
+                                        <option value="bug">缺陷</option>
+                                        <option value="optimize">优化</option>
+                                        <option value="refactor">重构</option>
+                                        <option value="debt">技术债务</option>
+                                        <option value="other">其他</option>
+                                    </select>
+                                </div>
+                            </th>
+                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700 min-w-[90px]">
+                                <div class="flex items-center space-x-2">
+                                    <span>是否紧急</span>
+                                    <select class="column-filter text-xs border border-gray-300 rounded px-2 py-1 bg-white" data-column="urgent">
+                                        <option value="all">全部</option>
+                                        <option value="yes">是</option>
+                                        <option value="no">否</option>
+                                    </select>
+                                </div>
+                            </th>
+                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700 min-w-[90px]">
+                                <div class="flex items-center space-x-2">
+                                    <span>重要程度</span>
+                                    <select class="column-filter text-xs border border-gray-300 rounded px-2 py-1 bg-white" data-column="importance">
+                                        <option value="all">全部</option>
+                                        <option value="high">高</option>
+                                        <option value="medium">中</option>
+                                        <option value="low">低</option>
+                                    </select>
                                 </div>
                             </th>
                             <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700 min-w-[100px]">
@@ -256,19 +315,7 @@ class TaskManager {
                                     </select>
                                 </div>
                             </th>
-                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700 min-w-[90px]">
-                                <div class="flex items-center space-x-2">
-                                    <span>优先级</span>
-                                    <select class="column-filter text-xs border border-gray-300 rounded px-2 py-1 bg-white" data-column="priority">
-                                        <option value="all">全部</option>
-                                        <option value="low">低</option>
-                                        <option value="medium">中</option>
-                                        <option value="high">高</option>
-                                        <option value="urgent">紧急</option>
-                                    </select>
-                                </div>
-                            </th>
-                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700 min-w-[90px]">
+                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700 min-w-[80px]">
                                 <div class="flex items-center space-x-2">
                                     <span>模块</span>
                                     <select class="column-filter text-xs border border-gray-300 rounded px-2 py-1 bg-white" data-column="module">
@@ -282,7 +329,7 @@ class TaskManager {
                                     <span>版本</span>
                                 </div>
                             </th>
-                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700 min-w-[90px]">
+                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700 min-w-[80px]">
                                 <div class="flex items-center space-x-2">
                                     <span>环境</span>
                                     <select class="column-filter text-xs border border-gray-300 rounded px-2 py-1 bg-white" data-column="environment">
@@ -330,25 +377,26 @@ class TaskManager {
                                                     ${task.description}
                                                 </div>
                                             ` : ''}
-                                            ${task.tags && task.tags.length > 0 ? `
-                                                <div class="flex items-center space-x-1 mt-1">
-                                                    ${task.tags.map(tag => `
-                                                        <span class="bg-gray-100 text-gray-600 text-xs px-1.5 py-0.5 rounded">
-                                                            ${tag}
-                                                        </span>
-                                                    `).join('')}
-                                                </div>
-                                            ` : ''}
                                         </div>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <span class="tag tag-type-${task.requirementType}">
+                                            ${requirementTypeLabels[task.requirementType] || '其他'}
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <span class="tag ${task.urgent === 'yes' ? 'tag-urgent-yes' : 'tag-urgent-no'}">
+                                            ${task.urgent === 'yes' ? '是' : '否'}
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <span class="tag tag-importance-${task.importance}">
+                                            ${importanceLabels[task.importance] || '中'}
+                                        </span>
                                     </td>
                                     <td class="px-4 py-3">
                                         <span class="tag tag-status-${task.status}">
                                             ${statusLabels[task.status]}
-                                        </span>
-                                    </td>
-                                    <td class="px-4 py-3">
-                                        <span class="tag tag-priority-${task.priority}">
-                                            ${priorityLabels[task.priority]}
                                         </span>
                                     </td>
                                     <td class="px-4 py-3 text-sm text-gray-700">
@@ -404,33 +452,57 @@ class TaskManager {
             <div class="modal-body">
                 <form id="taskForm">
                     <div class="form-group">
-                        <label class="form-label">任务标题 *</label>
-                        <input type="text" name="title" class="form-input" placeholder="输入任务标题" value="${task ? task.title : ''}" required>
+                        <label class="form-label">任务标题 <span class="text-red-500">*</span></label>
+                        <input type="text" name="title" class="form-input" placeholder="请输入任务标题" value="${task ? task.title : ''}" required>
                     </div>
                     
                     <div class="form-group">
                         <label class="form-label">任务描述</label>
-                        <textarea name="description" class="form-input form-textarea" placeholder="输入任务描述">${task ? task.description : ''}</textarea>
+                        <textarea name="description" class="form-input form-textarea" placeholder="请输入任务描述">${task ? task.description : ''}</textarea>
                     </div>
                     
                     <div class="grid grid-cols-2 gap-4">
                         <div class="form-group">
-                            <label class="form-label">状态</label>
-                            <select name="status" class="form-input form-select">
+                            <label class="form-label">需求类型 <span class="text-red-500">*</span></label>
+                            <select name="requirementType" class="form-input form-select" required>
+                                <option value="">请选择需求类型</option>
+                                <option value="feature" ${task && task.requirementType === 'feature' ? 'selected' : ''}>新功能</option>
+                                <option value="bug" ${task && task.requirementType === 'bug' ? 'selected' : ''}>缺陷</option>
+                                <option value="optimize" ${task && task.requirementType === 'optimize' ? 'selected' : ''}>优化</option>
+                                <option value="refactor" ${task && task.requirementType === 'refactor' ? 'selected' : ''}>重构</option>
+                                <option value="debt" ${task && task.requirementType === 'debt' ? 'selected' : ''}>技术债务</option>
+                                <option value="other" ${task && task.requirementType === 'other' ? 'selected' : ''}>其他</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">状态 <span class="text-red-500">*</span></label>
+                            <select name="status" class="form-input form-select" required>
                                 <option value="todo" ${task && task.status === 'todo' ? 'selected' : ''}>待办</option>
                                 <option value="in_progress" ${task && task.status === 'in_progress' ? 'selected' : ''}>进行中</option>
                                 <option value="review" ${task && task.status === 'review' ? 'selected' : ''}>审核中</option>
                                 <option value="done" ${task && task.status === 'done' ? 'selected' : ''}>已完成</option>
                             </select>
                         </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="form-group">
+                            <label class="form-label">是否紧急 <span class="text-red-500">*</span></label>
+                            <select name="urgent" class="form-input form-select" required>
+                                <option value="">请选择</option>
+                                <option value="yes" ${task && task.urgent === 'yes' ? 'selected' : ''}>是</option>
+                                <option value="no" ${!task || task.urgent === 'no' ? 'selected' : ''}>否</option>
+                            </select>
+                        </div>
                         
                         <div class="form-group">
-                            <label class="form-label">优先级</label>
-                            <select name="priority" class="form-input form-select">
-                                <option value="low" ${task && task.priority === 'low' ? 'selected' : ''}>低</option>
-                                <option value="medium" ${task && task.priority === 'medium' ? 'selected' : ''}>中</option>
-                                <option value="high" ${task && task.priority === 'high' ? 'selected' : ''}>高</option>
-                                <option value="urgent" ${task && task.priority === 'urgent' ? 'selected' : ''}>紧急</option>
+                            <label class="form-label">重要程度 <span class="text-red-500">*</span></label>
+                            <select name="importance" class="form-input form-select" required>
+                                <option value="">请选择</option>
+                                <option value="high" ${task && task.importance === 'high' ? 'selected' : ''}>高</option>
+                                <option value="medium" ${!task || task.importance === 'medium' ? 'selected' : ''}>中</option>
+                                <option value="low" ${task && task.importance === 'low' ? 'selected' : ''}>低</option>
                             </select>
                         </div>
                     </div>
@@ -460,21 +532,14 @@ class TaskManager {
                         </div>
                         
                         <div class="form-group">
-                            <label class="form-label">负责人</label>
-                            <input type="text" name="assignee" class="form-input" placeholder="输入负责人" value="${task ? task.assignee : ''}">
+                            <label class="form-label">负责人 <span class="text-red-500">*</span></label>
+                            <input type="text" name="assignee" class="form-input" placeholder="请输入负责人" value="${task ? task.assignee : ''}" required>
                         </div>
                     </div>
                     
-                    <div class="grid grid-cols-2 gap-4">
-                        <div class="form-group">
-                            <label class="form-label">截止日期</label>
-                            <input type="date" name="deadline" class="form-input" value="${task && task.deadline ? task.deadline.split('T')[0] : ''}">
-                        </div>
-                        
-                        <div class="form-group">
-                            <label class="form-label">标签（用逗号分隔）</label>
-                            <input type="text" name="tags" class="form-input" placeholder="例如: 紧急, 重要, 重构" value="${task && task.tags ? task.tags.join(', ') : ''}">
-                        </div>
+                    <div class="form-group">
+                        <label class="form-label">截止日期 <span class="text-red-500">*</span></label>
+                        <input type="date" name="deadline" class="form-input" value="${task && task.deadline ? task.deadline.split('T')[0] : ''}" required>
                     </div>
                     
                     <input type="hidden" name="taskId" value="${taskId || ''}">
