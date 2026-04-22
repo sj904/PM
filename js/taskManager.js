@@ -5,6 +5,35 @@
 class TaskManager {
     constructor() {
         this.tasks = storage.getItem('tasks') || [];
+        this.migrateOldData();
+    }
+
+    /**
+     * 迁移旧数据（添加新字段）
+     */
+    migrateOldData() {
+        let needsSave = false;
+        this.tasks.forEach(task => {
+            if (task.module === undefined) {
+                task.module = '';
+                needsSave = true;
+            }
+            if (task.version === undefined) {
+                task.version = '';
+                needsSave = true;
+            }
+            if (task.environment === undefined) {
+                task.environment = '';
+                needsSave = true;
+            }
+            if (task.tags === undefined) {
+                task.tags = [];
+                needsSave = true;
+            }
+        });
+        if (needsSave) {
+            this.save();
+        }
     }
 
     /**
@@ -33,6 +62,9 @@ class TaskManager {
             description: task.description || '',
             status: task.status || 'todo',
             priority: task.priority || 'medium',
+            module: task.module || '',
+            version: task.version || '',
+            environment: task.environment || '',
             tags: task.tags || [],
             deadline: task.deadline || null,
             assignee: task.assignee || '',
@@ -102,12 +134,28 @@ class TaskManager {
             filtered = filtered.filter(task => task.priority === filters.priority);
         }
 
+        // 按模块筛选
+        if (filters.module && filters.module !== 'all') {
+            filtered = filtered.filter(task => task.module === filters.module);
+        }
+
+        // 按环境筛选
+        if (filters.environment && filters.environment !== 'all') {
+            filtered = filtered.filter(task => task.environment === filters.environment);
+        }
+
+        // 按负责人筛选
+        if (filters.assignee && filters.assignee !== 'all') {
+            filtered = filtered.filter(task => task.assignee === filters.assignee);
+        }
+
         // 按关键词搜索
         if (filters.search) {
             const searchTerm = filters.search.toLowerCase();
             filtered = filtered.filter(task => 
                 task.title.toLowerCase().includes(searchTerm) ||
                 task.description.toLowerCase().includes(searchTerm) ||
+                task.version.toLowerCase().includes(searchTerm) ||
                 task.tags.some(tag => tag.toLowerCase().includes(searchTerm))
             );
         }
@@ -116,7 +164,33 @@ class TaskManager {
     }
 
     /**
-     * 渲染任务列表
+     * 获取所有模块选项
+     */
+    getAllModules() {
+        const modules = ['', '前端', '后端', '数据库', 'UI/UX', '移动端', '测试', '运维', '其他'];
+        const existingModules = [...new Set(this.tasks.map(task => task.module).filter(m => m && !modules.includes(m)))];
+        return [...modules, ...existingModules];
+    }
+
+    /**
+     * 获取所有环境选项
+     */
+    getAllEnvironments() {
+        const environments = ['', '开发', '测试', '预发布', '生产', '其他'];
+        const existingEnvs = [...new Set(this.tasks.map(task => task.environment).filter(e => e && !environments.includes(e)))];
+        return [...environments, ...existingEnvs];
+    }
+
+    /**
+     * 获取所有负责人选项
+     */
+    getAllAssignees() {
+        const assignees = [...new Set(this.tasks.map(task => task.assignee).filter(a => a))];
+        return assignees;
+    }
+
+    /**
+     * 渲染任务列表（表格形式）
      * @param {Array} tasks - 任务列表
      */
     render(tasks) {
@@ -133,14 +207,14 @@ class TaskManager {
             return;
         }
 
-        taskList.innerHTML = tasks.map(task => this.renderTaskCard(task)).join('');
+        taskList.innerHTML = this.renderTaskTable(tasks);
     }
 
     /**
-     * 渲染单个任务卡片
-     * @param {Object} task - 任务对象
+     * 渲染任务表格
+     * @param {Array} tasks - 任务列表
      */
-    renderTaskCard(task) {
+    renderTaskTable(tasks) {
         const statusLabels = {
             'todo': '待办',
             'in_progress': '进行中',
@@ -155,47 +229,158 @@ class TaskManager {
             'urgent': '紧急'
         };
 
-        const deadlineText = task.deadline ? 
-            new Date(task.deadline).toLocaleDateString('zh-CN') : '未设置';
-        
-        const isOverdue = task.deadline && 
-            new Date(task.deadline) < new Date() && 
-            task.status !== 'done';
+        // 获取列筛选选项
+        const modules = this.getAllModules().filter(m => m);
+        const environments = this.getAllEnvironments().filter(e => e);
+        const assignees = this.getAllAssignees();
 
         return `
-            <div class="task-card" data-id="${task.id}">
-                <div class="flex items-start justify-between mb-3">
-                    <div class="flex-1">
-                        <h3 class="font-semibold text-gray-800 mb-2">${task.title}</h3>
-                        <p class="text-sm text-gray-600 mb-3">${task.description || '暂无描述'}</p>
-                    </div>
-                    <div class="flex items-center space-x-2 ml-4">
-                        <button class="task-edit-btn text-gray-500 hover:text-blue-500 p-1" data-id="${task.id}" title="编辑">
-                            ✏️
-                        </button>
-                        <button class="task-delete-btn text-gray-500 hover:text-red-500 p-1" data-id="${task.id}" title="删除">
-                            🗑️
-                        </button>
-                    </div>
-                </div>
-                
-                <div class="flex items-center space-x-4 text-sm">
-                    <span class="tag tag-status-${task.status}">${statusLabels[task.status]}</span>
-                    <span class="tag tag-priority-${task.priority}">优先级: ${priorityLabels[task.priority]}</span>
-                </div>
-                
-                <div class="flex items-center justify-between mt-3 pt-3 border-t border-gray-100 text-xs text-gray-500">
-                    <div class="flex items-center space-x-4">
-                        <span>截止日期: <span class="${isOverdue ? 'text-red-500 font-medium' : ''}">${deadlineText}</span></span>
-                        ${task.assignee ? `<span>负责人: ${task.assignee}</span>` : ''}
-                    </div>
-                    ${task.tags && task.tags.length > 0 ? 
-                        `<div class="flex items-center space-x-1">
-                            ${task.tags.map(tag => `<span class="bg-gray-100 px-2 py-0.5 rounded text-gray-600">${tag}</span>`).join('')}
-                        </div>` : 
-                        ''
-                    }
-                </div>
+            <div class="overflow-x-auto">
+                <table class="w-full border-collapse">
+                    <thead>
+                        <tr class="bg-gray-50 border-b border-gray-200">
+                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">
+                                <div class="flex items-center space-x-2">
+                                    <span>任务标题</span>
+                                </div>
+                            </th>
+                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700 min-w-[100px]">
+                                <div class="flex items-center space-x-2">
+                                    <span>状态</span>
+                                    <select class="column-filter text-xs border border-gray-300 rounded px-2 py-1 bg-white" data-column="status">
+                                        <option value="all">全部</option>
+                                        <option value="todo">待办</option>
+                                        <option value="in_progress">进行中</option>
+                                        <option value="review">审核中</option>
+                                        <option value="done">已完成</option>
+                                    </select>
+                                </div>
+                            </th>
+                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700 min-w-[90px]">
+                                <div class="flex items-center space-x-2">
+                                    <span>优先级</span>
+                                    <select class="column-filter text-xs border border-gray-300 rounded px-2 py-1 bg-white" data-column="priority">
+                                        <option value="all">全部</option>
+                                        <option value="low">低</option>
+                                        <option value="medium">中</option>
+                                        <option value="high">高</option>
+                                        <option value="urgent">紧急</option>
+                                    </select>
+                                </div>
+                            </th>
+                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700 min-w-[90px]">
+                                <div class="flex items-center space-x-2">
+                                    <span>模块</span>
+                                    <select class="column-filter text-xs border border-gray-300 rounded px-2 py-1 bg-white" data-column="module">
+                                        <option value="all">全部</option>
+                                        ${modules.map(m => `<option value="${m}">${m}</option>`).join('')}
+                                    </select>
+                                </div>
+                            </th>
+                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700 min-w-[80px]">
+                                <div class="flex items-center space-x-2">
+                                    <span>版本</span>
+                                </div>
+                            </th>
+                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700 min-w-[90px]">
+                                <div class="flex items-center space-x-2">
+                                    <span>环境</span>
+                                    <select class="column-filter text-xs border border-gray-300 rounded px-2 py-1 bg-white" data-column="environment">
+                                        <option value="all">全部</option>
+                                        ${environments.map(e => `<option value="${e}">${e}</option>`).join('')}
+                                    </select>
+                                </div>
+                            </th>
+                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700 min-w-[100px]">
+                                <div class="flex items-center space-x-2">
+                                    <span>截止日期</span>
+                                </div>
+                            </th>
+                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700 min-w-[90px]">
+                                <div class="flex items-center space-x-2">
+                                    <span>负责人</span>
+                                    <select class="column-filter text-xs border border-gray-300 rounded px-2 py-1 bg-white" data-column="assignee">
+                                        <option value="all">全部</option>
+                                        ${assignees.map(a => `<option value="${a}">${a}</option>`).join('')}
+                                    </select>
+                                </div>
+                            </th>
+                            <th class="px-4 py-3 text-center text-sm font-semibold text-gray-700 min-w-[120px]">
+                                操作
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${tasks.map(task => {
+                            const deadlineText = task.deadline ? 
+                                new Date(task.deadline).toLocaleDateString('zh-CN') : '-';
+                            const isOverdue = task.deadline && 
+                                new Date(task.deadline) < new Date() && 
+                                task.status !== 'done';
+
+                            return `
+                                <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                                    <td class="px-4 py-3">
+                                        <div class="max-w-[250px]">
+                                            <div class="font-medium text-gray-800 truncate" title="${task.title}">
+                                                ${task.title}
+                                            </div>
+                                            ${task.description ? `
+                                                <div class="text-xs text-gray-500 truncate mt-1" title="${task.description}">
+                                                    ${task.description}
+                                                </div>
+                                            ` : ''}
+                                            ${task.tags && task.tags.length > 0 ? `
+                                                <div class="flex items-center space-x-1 mt-1">
+                                                    ${task.tags.map(tag => `
+                                                        <span class="bg-gray-100 text-gray-600 text-xs px-1.5 py-0.5 rounded">
+                                                            ${tag}
+                                                        </span>
+                                                    `).join('')}
+                                                </div>
+                                            ` : ''}
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <span class="tag tag-status-${task.status}">
+                                            ${statusLabels[task.status]}
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <span class="tag tag-priority-${task.priority}">
+                                            ${priorityLabels[task.priority]}
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-3 text-sm text-gray-700">
+                                        ${task.module || '-'}
+                                    </td>
+                                    <td class="px-4 py-3 text-sm text-gray-700">
+                                        ${task.version || '-'}
+                                    </td>
+                                    <td class="px-4 py-3 text-sm text-gray-700">
+                                        ${task.environment || '-'}
+                                    </td>
+                                    <td class="px-4 py-3 text-sm ${isOverdue ? 'text-red-500 font-medium' : 'text-gray-700'}">
+                                        ${deadlineText}
+                                    </td>
+                                    <td class="px-4 py-3 text-sm text-gray-700">
+                                        ${task.assignee || '-'}
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <div class="flex items-center justify-center space-x-2">
+                                            <button class="task-edit-btn text-blue-500 hover:text-blue-700 p-1 text-sm" data-id="${task.id}" title="编辑">
+                                                ✏️ 编辑
+                                            </button>
+                                            <button class="task-delete-btn text-red-500 hover:text-red-700 p-1 text-sm" data-id="${task.id}" title="删除">
+                                                🗑️ 删除
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
             </div>
         `;
     }
@@ -207,6 +392,9 @@ class TaskManager {
     showTaskModal(taskId = null) {
         const isEdit = taskId !== null;
         const task = isEdit ? this.getTask(taskId) : null;
+
+        const modules = this.getAllModules();
+        const environments = this.getAllEnvironments();
 
         const modalContent = `
             <div class="modal-header">
@@ -249,8 +437,26 @@ class TaskManager {
                     
                     <div class="grid grid-cols-2 gap-4">
                         <div class="form-group">
-                            <label class="form-label">截止日期</label>
-                            <input type="date" name="deadline" class="form-input" value="${task && task.deadline ? task.deadline.split('T')[0] : ''}">
+                            <label class="form-label">模块</label>
+                            <select name="module" class="form-input form-select">
+                                <option value="">请选择模块</option>
+                                ${modules.map(m => `<option value="${m}" ${task && task.module === m ? 'selected' : ''}>${m || '无'}</option>`).join('')}
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">版本</label>
+                            <input type="text" name="version" class="form-input" placeholder="例如: v1.0" value="${task ? task.version : ''}">
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="form-group">
+                            <label class="form-label">环境</label>
+                            <select name="environment" class="form-input form-select">
+                                <option value="">请选择环境</option>
+                                ${environments.map(e => `<option value="${e}" ${task && task.environment === e ? 'selected' : ''}>${e || '无'}</option>`).join('')}
+                            </select>
                         </div>
                         
                         <div class="form-group">
@@ -259,9 +465,16 @@ class TaskManager {
                         </div>
                     </div>
                     
-                    <div class="form-group">
-                        <label class="form-label">标签（用逗号分隔）</label>
-                        <input type="text" name="tags" class="form-input" placeholder="例如: 前端, 紧急, 重要" value="${task && task.tags ? task.tags.join(', ') : ''}">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="form-group">
+                            <label class="form-label">截止日期</label>
+                            <input type="date" name="deadline" class="form-input" value="${task && task.deadline ? task.deadline.split('T')[0] : ''}">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">标签（用逗号分隔）</label>
+                            <input type="text" name="tags" class="form-input" placeholder="例如: 紧急, 重要, 重构" value="${task && task.tags ? task.tags.join(', ') : ''}">
+                        </div>
                     </div>
                     
                     <input type="hidden" name="taskId" value="${taskId || ''}">
